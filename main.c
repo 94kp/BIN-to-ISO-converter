@@ -17,7 +17,7 @@ LRESULT CALLBACK WndProc(HWND, UINT, WPARAM, LPARAM);
 void browse_functionality(HWND, HWND, char*);
 void save_functionality(HWND, HWND);
 int iTakeUserInput(char*, char*);
-int iOnClickConvertButton(char*);
+int iOnClickConvertButton(char*, HWND, HWND);
 
 
 
@@ -81,22 +81,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpszCmdLi
 
 	// Update the Window
 	UpdateWindow(hwnd);
-
-    // hwnd_tb = CreateWindow(TEXT("STATIC"),
-	// 					TEXT("CUE file:"),
-	// 					WS_CHILD | WS_VISIBLE,
-	// 					20, 20,
-	// 					80, 25,
-	// 					hwnd,
-	// 					NULL,
-	// 					GetModuleHandle(NULL),
-	// 					NULL);
-
-    // // Show Window
-	// ShowWindow(hwnd_tb, iCmdShow);
-    
-    // // Update the Window
-	// UpdateWindow(hwnd_tb);
 
 	// Message Loop
 	while (GetMessage(&msg, NULL, 0, 0))
@@ -233,6 +217,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam)
 						NULL,
 						GetModuleHandle(NULL),
 						NULL);
+            SendMessage(progress_bar_hwnd, PBM_SETRANGE32, 0, 100);
+            // SendMessage(progress_bar_hwnd, PBM_SETPOS, 50, 0);
             break;
         case WM_COMMAND:
             // TCHAR msg[256];
@@ -277,7 +263,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam)
 
                 if (iTakeUserInput(cue_path, bin_path) == 0)
                 {
-                    int res = iOnClickConvertButton(op_path);
+                    int res = iOnClickConvertButton(op_path, progress_bar_hwnd, hwnd);
                     if (res == 0)
                     {
                         MessageBox(hwnd, TEXT("Conversion Complete"), TEXT("Message"), MB_OK);
@@ -378,7 +364,7 @@ int iTakeUserInput(char* path_cue, char* path_bin)
     return 0;
 }
 
-int iOnClickConvertButton(char* path_op)
+int iOnClickConvertButton(char* path_op, HWND bar_hwnd, HWND hwnd)
 {
     static int track_num = 0;
     static char mode[6];
@@ -521,6 +507,9 @@ int iOnClickConvertButton(char* path_op)
 
     for (int j = 0; j < bin_size/sector_size; j++)
     {
+        int progress_percentage = (100*j) / (bin_size/sector_size);
+        SendMessage(bar_hwnd, PBM_SETPOS, progress_percentage, 0);
+
         fseek(fp_bin, DISCARDED_HEADER_BYTES, SEEK_CUR); // start from 16th byte, ignore 16 byte header
 
         int sec_byte_count = fread(buffer, 1, ISO_SECTOR_SIZE, fp_bin); // read 2048 bytes, ignore last 2352-20488 bytes
@@ -542,28 +531,30 @@ int iOnClickConvertButton(char* path_op)
         }
 
         fseek(fp_bin, DISCARDED_ENDING_BYTES, SEEK_CUR); // skip 288 bytes and move to the next sector
-
     }
 
-    printf("Done!\n");
+    // printf("Done!\n");
 
     fclose (fp_op);
 
     fp_op = NULL;
 
-    printf("Verifying output file...\n");
+    // printf("Verifying output file...\n");
+    MessageBox(hwnd, TEXT("Verifying output file...\n"), TEXT("MEssage"), MB_OK);
 
     op_err = fopen_s(&fp_op, path_op, "rb");
 
     if(op_err)
     {
         printf("Error opening output ISO file\n");
+        // MessageBox(hwnd, TEXT("Verifying output file...\n"), TEXT("MEssage"), MB_OK);
         uninitialise();
         return 1;
     }
     else
     {
         printf("output file opened\n");
+        // MessageBox(hwnd, TEXT("Verifying output file...\n"), TEXT("MEssage"), MB_OK);
     }
 
 
@@ -580,12 +571,14 @@ int iOnClickConvertButton(char* path_op)
     if (res != 0)
     {
         printf("File verification failed\n");
+        // MessageBox(hwnd, TEXT("Verifying output file...\n"), TEXT("MEssage"), MB_OK);
         uninitialise();
         return -1;
     }
     else
     {
         printf("File verified succesfully\n");
+        // MessageBox(hwnd, TEXT("Verifying output file...\n"), TEXT("MEssage"), MB_OK);
     }
 
     return 0;
